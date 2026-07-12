@@ -47,12 +47,16 @@ export default function Interview() {
   const [selfAssess, setSelfAssess] = useState(() => localStorage.getItem("drill-self-assess") !== "off");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [isComposing, setIsComposing] = useState(false);
 
+  const [voiceError, setVoiceError] = useState("");
   const drillVoice = useVoiceInput({
     onResult: useCallback((text) => setDrillInput((prev) => prev + text), []),
+    onError: useCallback((err) => setVoiceError(err), []),
   });
   const chatVoice = useVoiceInput({
     onResult: useCallback((text) => setInput((prev) => prev + text), []),
+    onError: useCallback((err) => setVoiceError(err), []),
   });
 
   useEffect(() => {
@@ -317,11 +321,14 @@ export default function Interview() {
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isComposing) {
       e.preventDefault();
       isBatchMode ? handleDrillSubmit() : handleSend();
     }
   };
+
+  const handleCompositionStart = () => setIsComposing(true);
+  const handleCompositionEnd = () => setIsComposing(false);
 
   const modeBadge = isJobPrep
     ? { text: "JD 备面", variant: "blue" }
@@ -521,12 +528,19 @@ export default function Interview() {
                     value={drillInput}
                     onChange={(e) => setDrillInput(e.target.value)}
                     onKeyDown={handleKeyDown}
+                    onCompositionStart={handleCompositionStart}
+                    onCompositionEnd={handleCompositionEnd}
                     placeholder={drillVoice.isListening ? "正在录音..." : drillVoice.isTranscribing ? "正在识别语音..." : "输入你的回答... (Enter 提交)"}
                     rows={3}
                   />
                   {drillVoice.isSupported && (
                     <div className="absolute bottom-3 right-3">
                       <MicButton voice={drillVoice} />
+                    </div>
+                  )}
+                  {voiceError && (
+                    <div className="absolute -bottom-6 left-0 text-[12px] text-red animate-fade-in">
+                      {voiceError}
                     </div>
                   )}
                 </div>
@@ -681,6 +695,8 @@ export default function Interview() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              onCompositionStart={handleCompositionStart}
+              onCompositionEnd={handleCompositionEnd}
               placeholder={chatVoice.isListening ? "正在录音..." : finished ? "面试已结束" : "输入你的回答... (Enter 发送)"}
               disabled={finished || sending}
               rows={3}
@@ -688,6 +704,11 @@ export default function Interview() {
             {chatVoice.isSupported && !finished && (
               <div className="absolute bottom-4 right-3">
                 <MicButton voice={chatVoice} />
+              </div>
+            )}
+            {voiceError && (
+              <div className="absolute -bottom-6 left-0 text-[12px] text-red animate-fade-in">
+                {voiceError}
               </div>
             )}
           </div>

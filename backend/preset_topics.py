@@ -438,6 +438,47 @@ PRESET_TOPICS = [
             """
         ),
     },
+    {
+        "key": "kubernetes",
+        "name": "Kubernetes",
+        "icon": "Cloud",
+        "dir": "13_Kubernetes",
+        "readme": dedent(
+            """\
+            # Kubernetes
+
+            ## 最常考什么
+            - Pod、Service、Deployment、StatefulSet、ConfigMap、Secret、Ingress、PV/PVC、调度与亲和性、网络策略、资源管理、故障排查。
+            - 面试不只考概念，更考实际操作和问题排查能力。
+
+            ## 常见追问路径
+            - Pod 的生命周期和重启策略，容器探针怎么配置，什么时候会重启。
+            - Service 的三种类型（ClusterIP、NodePort、LoadBalancer）分别适用什么场景。
+            - Deployment 和 StatefulSet 的区别，有状态服务怎么部署。
+            - Pod 调度失败怎么排查，亲和性和反亲和性怎么用。
+            - 节点故障时 Kubernetes 如何处理，Pod 怎么迁移。
+
+            ## 核心知识边界
+            ### 1. 核心概念
+            - Pod、容器、镜像、Service、Label/Selector、Namespace。
+
+            ### 2. 工作负载
+            - Deployment、ReplicaSet、StatefulSet、DaemonSet、Job/CronJob。
+
+            ### 3. 服务发现与网络
+            - Service 类型、Endpoints、Ingress、CNI、网络策略。
+
+            ### 4. 存储与配置
+            - ConfigMap、Secret、Volume、PV/PVC、存储类。
+
+            ### 5. 调度与资源
+            - 调度器工作原理、亲和性/反亲和性、污点/容忍、资源请求与限制、QoS。
+
+            ### 6. 运维与排障
+            - Pod 状态、事件查看、日志排查、集群监控、升级与回滚、安全策略。
+            """
+        ),
+    },
 ]
 
 

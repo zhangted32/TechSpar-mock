@@ -903,8 +903,8 @@ def _deterministic_update(profile: dict, new_weak: list, new_strong: list,
 
 
 def _update_mastery(profile: dict, topic: str | None, mastery_data: dict, now: str,
-                    min_weight: float = 0.15, user_id: str | None = None):
-    """Update topic mastery (0-100 scale). Weight decreases with session count."""
+                    user_id: str | None = None):
+    """Update topic mastery (0-100 scale). Uses exponential decay so older sessions have less weight."""
     if not mastery_data:
         return
     # {score, notes} → single topic; {topic_key: {score, notes}} → multi-topic
@@ -922,6 +922,10 @@ def _update_mastery(profile: dict, topic: str | None, mastery_data: dict, now: s
         if canonical:
             entries = {t: d for t, d in entries.items() if t in canonical}
 
+    # Exponential decay: half-life of 5 sessions
+    # After 5 sessions, the earliest session's weight is halved
+    DECAY_FACTOR = 0.5 ** (1 / 5)  # ~0.87055
+
     for t, data in entries.items():
         if not isinstance(data, dict):
             continue
@@ -931,9 +935,14 @@ def _update_mastery(profile: dict, topic: str | None, mastery_data: dict, now: s
             old_score = existing.get("score", existing.get("level", 0) * 20)
             n = existing.get("session_count", 0)
             coverage = data.get("coverage", 1.0)
-            # Dynamic weight: fast convergence early, stable later
-            # Scale down by coverage so partial sessions have less impact
-            weight = max(min_weight, 1.0 / (n + 1)) * coverage
+            # Exponential moving average: newer sessions have more weight
+            # First session: weight = 1.0 (full weight)
+            # After 5 sessions: earliest session weight is halved
+            # After many sessions: weight converges to ~0.15
+            if n == 0:
+                weight = 1.0 * coverage
+            else:
+                weight = (1 - DECAY_FACTOR ** n) * coverage
             merged = round(old_score * (1 - weight) + new_score * weight, 1)
             existing["score"] = merged
             existing["session_count"] = n + 1

@@ -1,19 +1,23 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { transcribeAudio } from "../api/interview";
 
-export default function useVoiceInput({ onResult } = {}) {
+export default function useVoiceInput({ onResult, onError } = {}) {
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [error, setError] = useState(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const streamRef = useRef(null);
   const onResultRef = useRef(onResult);
+  const onErrorRef = useRef(onError);
 
   useEffect(() => { onResultRef.current = onResult; }, [onResult]);
+  useEffect(() => { onErrorRef.current = onError; }, [onError]);
 
-  // Check if getUserMedia is available
   const isSupported = typeof navigator !== "undefined"
     && !!navigator.mediaDevices?.getUserMedia;
+
+  const clearError = useCallback(() => setError(null), []);
 
   const stopListening = useCallback(async () => {
     setIsListening(false);
@@ -21,33 +25,37 @@ export default function useVoiceInput({ onResult } = {}) {
     const recorder = mediaRecorderRef.current;
     if (!recorder || recorder.state === "inactive") return;
 
-    // Stop recording — triggers ondataavailable + onstop
     return new Promise((resolve) => {
       recorder.onstop = async () => {
-        // Build audio blob from chunks
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType });
         chunksRef.current = [];
 
-        // Release microphone
         streamRef.current?.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         mediaRecorderRef.current = null;
 
-        // Skip if too short (< 0.5s of data, likely accidental)
         if (blob.size < 1000) {
           resolve();
           return;
         }
 
-        // Send to backend for transcription
         setIsTranscribing(true);
         try {
           const { text } = await transcribeAudio(blob);
           if (text && onResultRef.current) {
             onResultRef.current(text);
+          } else if (!text) {
+            const msg = "未检测到语音，请重新尝试";
+            setError(msg);
+            if (onErrorRef.current) onErrorRef.current(msg);
           }
         } catch (err) {
+          const errorMsg = err.message || "语音转写失败";
           console.error("Transcription failed:", err);
+          setError(errorMsg);
+          if (onErrorRef.current) {
+            onErrorRef.current(errorMsg);
+          }
         } finally {
           setIsTranscribing(false);
         }
@@ -59,7 +67,13 @@ export default function useVoiceInput({ onResult } = {}) {
   }, []);
 
   const startListening = useCallback(async () => {
-    if (!isSupported) return;
+    clearError();
+    if (!isSupported) {
+      const msg = "浏览器不支持语音输入";
+      setError(msg);
+      if (onErrorRef.current) onErrorRef.current(msg);
+      return;
+    }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -77,13 +91,18 @@ export default function useVoiceInput({ onResult } = {}) {
       };
 
       mediaRecorderRef.current = recorder;
-      recorder.start(250); // Collect data every 250ms
+      recorder.start(250);
       setIsListening(true);
     } catch (err) {
       console.error("Microphone access failed:", err);
+      const msg = err.name === "NotAllowedError" 
+        ? "麦克风权限被拒绝，请在浏览器设置中允许访问麦克风" 
+        : "无法访问麦克风";
+      setError(msg);
+      if (onErrorRef.current) onErrorRef.current(msg);
       setIsListening(false);
     }
-  }, [isSupported]);
+  }, [isSupported, clearError]);
 
   const toggle = useCallback(() => {
     if (isListening) {
@@ -93,15 +112,14 @@ export default function useVoiceInput({ onResult } = {}) {
     }
   }, [isListening, isTranscribing, startListening, stopListening]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       if (mediaRecorderRef.current?.state !== "inactive") {
-        try { mediaRecorderRef.current?.stop(); } catch { /* cleanup, safe to ignore */ }
+        try { mediaRecorderRef.current?.stop(); } catch { /* cleanup */ }
       }
     };
   }, []);
 
-  return { isListening, isTranscribing, isSupported, toggle };
+  return { isListening, isTranscribing, isSupported, toggle, error, clearError };
 }
