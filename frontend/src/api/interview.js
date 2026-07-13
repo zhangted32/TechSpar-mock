@@ -399,6 +399,20 @@ export async function testLLMConnection({ api_base, api_key, model }) {
   return res.json();
 }
 
+export async function getWrongAnswers(params = {}) {
+  const filtered = Object.fromEntries(Object.entries(params).filter(([, v]) => v != null && v !== ""));
+  const search = new URLSearchParams(filtered).toString();
+  const res = await authFetch(`${API_BASE}/wrong-answers${search ? "?" + search : ""}`);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function getWrongAnswerTopics() {
+  const res = await authFetch(`${API_BASE}/wrong-answers/topics`);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
 export async function testEmbeddingConnection(payload) {
   const res = await authFetch(`${API_BASE}/settings/test-embedding`, {
     method: "POST",

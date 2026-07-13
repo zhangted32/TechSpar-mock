@@ -22,6 +22,7 @@ import ResumeInterview from "./pages/ResumeInterview";
 import Settings from "./pages/Settings";
 import Onboarding from "./pages/Onboarding";
 import NotFound from "./pages/NotFound";
+import WrongAnswers from "./pages/WrongAnswers";
 
 function ProtectedRoute({ children }) {
   const { token, loading } = useAuth();
@@ -87,6 +88,7 @@ function AppRoutes() {
                 <Route path="/copilot" element={<Copilot />} />
                 <Route path="/topic-drill" element={<TopicDrill />} />
                 <Route path="/resume-interview" element={<ResumeInterview />} />
+                <Route path="/wrong-answers" element={<WrongAnswers />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import {
   User, BookOpen, GitFork, Clock, Mic, BriefcaseBusiness, Brain,
   Target, FileText, Settings as SettingsIcon,
-  Sun, Moon, LogOut, Menu, X, ChevronLeft, ChevronRight,
+  Sun, Moon, LogOut, Menu, X, ChevronLeft, ChevronRight, AlertCircle,
 } from "lucide-react";
 import useAuth from "../hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   { path: "/copilot", label: "面试 Copilot", icon: Brain },
   { path: "/knowledge", label: "题库", icon: BookOpen },
   { path: "/graph", label: "图谱", icon: GitFork },
+  { path: "/wrong-answers", label: "错题集", icon: AlertCircle },
   { path: "/history", label: "历史记录", icon: Clock },
   { path: "/settings", label: "设置", icon: SettingsIcon },
 ];

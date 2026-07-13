@@ -114,6 +114,26 @@ def generate_drill_questions(
             "- 20% 概念题（考边界 case 和底层原理），80% 场景设计 + 系统权衡题"
         )
 
+    # 根据工作经验年限调整基准难度
+    from backend.memory import _load_profile
+    profile = _load_profile(user_id)
+    years_exp = profile.get("profile", {}).get("years_of_experience", 0)
+    if isinstance(years_exp, str):
+        try:
+            years_exp = int(years_exp)
+        except ValueError:
+            years_exp = 0
+    
+    # 经验加成：每3年经验提升一档难度，最高提升2档
+    if years_exp >= 3:
+        exp_bonus = min((years_exp // 3), 2)
+        diff_min = min(diff_min + exp_bonus, 4)
+        diff_max = min(diff_max + exp_bonus, 5)
+        question_strategy += (
+            f"\n- 候选人有 {years_exp} 年工作经验，按资深开发者标准出题——"
+            f"难度提升 {exp_bonus} 档，考察更深层的原理、设计权衡和架构思考"
+        )
+
     # 趋势调难度: 明显上升时上探一档验证提升是否扎实,明显下滑时降下限巩固基础
     trend = drill_ctx.get("trend")
     if trend and abs(trend["delta"]) >= 1.5:
@@ -205,6 +225,7 @@ def evaluate_drill_answers(topic: str, questions: list[dict], answers: list[dict
     prompt = DRILL_BATCH_EVAL_PROMPT.format(
         topic_name=topic_name,
         topic_key=topic,
+        user_profile=get_profile_summary_for_drill(user_id),
         qa_pairs="\n\n".join(qa_lines),
         references=references,
     )

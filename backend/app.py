@@ -21,6 +21,7 @@ from backend.routers import (
     settings,
     topics,
     voiceprint,
+    wrong_answers,
 )
 from backend.graphs.resume_interview import init_resume_checkpointer
 from backend.startup import preload_models
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(interview.router)
     app.include_router(knowledge.router)
     app.include_router(history.router)
+    app.include_router(wrong_answers.router)
     app.include_router(data_migration.router)
     app.include_router(copilot.rest_router)
     app.include_router(copilot.ws_router)

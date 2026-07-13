@@ -550,6 +550,15 @@ def get_profile_summary_for_drill(user_id: str) -> str:
     profile = _load_profile(user_id)
     parts = []
 
+    # 工作经验年限：用于调整题目难度和评估标准
+    years_exp = profile.get("profile", {}).get("years_of_experience")
+    if years_exp:
+        parts.append(f"工作经验年限: {years_exp}年")
+
+    target_role = profile.get("target_role")
+    if target_role:
+        parts.append(f"目标岗位: {target_role}")
+
     # consolidated patterns 和 behavior_signals 都是天然跨 topic 的,直接注入 top N
     consolidated = _top_consolidated_patterns(profile)
     if consolidated:

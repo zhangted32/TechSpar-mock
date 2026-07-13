@@ -321,7 +321,7 @@ export default function Interview() {
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !isComposing && !e.isComposing) {
       e.preventDefault();
       isBatchMode ? handleDrillSubmit() : handleSend();
     }
