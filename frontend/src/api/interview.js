@@ -73,11 +73,12 @@ export async function uploadResume(file) {
   return res.json();
 }
 
-export async function startInterview(mode, topic = null, { numQuestions, divergence, targetRole } = {}) {
+export async function startInterview(mode, topic = null, { numQuestions, divergence, targetRole, drillMode } = {}) {
   const body = { mode, topic };
   if (numQuestions != null) body.num_questions = numQuestions;
   if (divergence != null) body.divergence = divergence;
   if (targetRole != null) body.target_role = targetRole;
+  if (drillMode != null) body.drill_mode = drillMode;
   const res = await authFetch(`${API_BASE}/interview/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

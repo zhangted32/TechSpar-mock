@@ -158,6 +158,7 @@ async def start_interview(req: StartInterviewRequest, user_id: str = Depends(get
         user_prefs = load_user_settings(user_id)
         num_questions = req.num_questions or user_prefs.num_questions
         divergence = req.divergence or user_prefs.divergence
+        drill_mode = req.drill_mode or getattr(user_prefs, "drill_mode", "standard")
 
         try:
             # generate_drill_questions is sync + LLM-bound; offload to thread
@@ -168,6 +169,7 @@ async def start_interview(req: StartInterviewRequest, user_id: str = Depends(get
                 user_id,
                 num_questions=num_questions,
                 divergence=divergence,
+                mode=drill_mode,
             )
         except RuntimeError as exc:
             raise HTTPException(500, str(exc))

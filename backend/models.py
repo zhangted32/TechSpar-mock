@@ -63,6 +63,7 @@ class StartInterviewRequest(BaseModel):
     num_questions: int | None = None
     divergence: int | None = None
     target_role: str | None = None  # resume 模式必填，缺省时回落到 profile.target_role
+    drill_mode: str | None = None  # topic_drill 模式下的出题方式：standard | progressive | quick
 
 
 class JobPrepPreviewRequest(BaseModel):
@@ -161,6 +162,8 @@ class UserSettings(BaseModel):
     """Per-user training preferences."""
     num_questions: int = Field(default=10, ge=5, le=20)
     divergence: int = Field(default=3, ge=1, le=5)
+    drill_mode: str = Field(default="standard")  # standard | progressive | quick
+    topic_difficulty_prefs: dict[str, int] = Field(default_factory=dict)  # {topic_key: difficulty_bonus}
 
 
 class LLMSettings(BaseModel):

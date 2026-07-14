@@ -165,10 +165,7 @@ export default function Interview() {
     const nextAnswers = { ...answers, [currentQ.id]: text };
     setAnswers(nextAnswers);
     persistDraft(nextAnswers);
-    // The index-change effect resets the textarea to the next answer; on the last
-    // question we stay put and hand off to the finished view.
     if (currentIndex < totalQ - 1) setCurrentIndex((i) => i + 1);
-    else setFinished(true);
   };
 
   const toggleSelfAssess = () => {
@@ -590,8 +587,8 @@ export default function Interview() {
                   <Button variant="ghost" size="sm" onClick={handleSkip}>
                     跳过
                   </Button>
-                  <Button variant="gradient" className="px-7 py-3.5 text-[15px]" disabled={!drillInput.trim()} onClick={handleDrillSubmit}>
-                    {currentIndex < totalQ - 1 ? "下一题" : "完成"}
+                  <Button variant="gradient" className="px-7 py-3.5 text-[15px]" disabled={!drillInput.trim()} onClick={currentIndex < totalQ - 1 ? handleDrillSubmit : handleEndBatch}>
+                    {currentIndex < totalQ - 1 ? "下一题" : "提交"}
                   </Button>
                 </div>
               </div>

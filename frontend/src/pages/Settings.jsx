@@ -26,6 +26,7 @@ import {
   rebuildEmbeddingIndex,
   testLLMConnection,
   testEmbeddingConnection,
+  getTopics,
 } from "../api/interview";
 import {
   getVoiceprintStatus,
@@ -112,6 +113,12 @@ const DIVERGENCE_OPTIONS = [
   { value: 5, label: "全面探索", description: "100% 探索未涉猎过的新知识领域，发掘潜在盲区" },
 ];
 
+const DRILL_MODE_OPTIONS = [
+  { value: "standard", label: "标准模式", description: "10道题，难度分布均匀，适合日常训练" },
+  { value: "quick", label: "快速模式", description: "5道题，快速巩固，适合碎片时间" },
+  { value: "progressive", label: "递进模式", description: "6道题，同一主题层层深入，适合深度理解" },
+];
+
 export default function Settings() {
   const [apiBase, setApiBase] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -119,6 +126,9 @@ export default function Settings() {
   const [temperature, setTemperature] = useState(0.7);
   const [numQuestions, setNumQuestions] = useState(10);
   const [divergence, setDivergence] = useState(3);
+  const [drillMode, setDrillMode] = useState("standard");
+  const [topicDifficultyPrefs, setTopicDifficultyPrefs] = useState({});
+  const [topics, setTopics] = useState([]);
   const [showKey, setShowKey] = useState(false);
 
   // 连接测试结果：null | { status: "testing" | "ok" | "fail", error? }
@@ -239,9 +249,15 @@ export default function Settings() {
         setLastReindexAt(data.last_reindex_at || "");
         setNumQuestions(data.training.num_questions ?? 10);
         setDivergence(data.training.divergence ?? 3);
+        setDrillMode(data.training.drill_mode ?? "standard");
+        setTopicDifficultyPrefs(data.training.topic_difficulty_prefs ?? {});
       })
       .catch((err) => setError("加载设置失败: " + err.message))
       .finally(() => setLoading(false));
+
+    getTopics()
+      .then((data) => setTopics(Object.entries(data).map(([key, val]) => ({ key, ...val }))))
+      .catch(() => {});
 
     getVoiceprintStatus()
       .then((s) => setVpStatus(s))
@@ -514,7 +530,7 @@ export default function Settings() {
           oss_endpoint: ossEndpoint,
         },
         system: { allow_registration: allowRegistration },
-        training: { num_questions: numQuestions, divergence },
+        training: { num_questions: numQuestions, divergence, drill_mode: drillMode, topic_difficulty_prefs: topicDifficultyPrefs },
       });
       if (res?.embedding_changed) {
         setNeedsReindex(true);
@@ -1194,6 +1210,77 @@ export default function Settings() {
                 </div>
                 <div className="text-[12px] text-dim/70 mt-1 min-h-[18px]">
                   {DIVERGENCE_OPTIONS.find((o) => o.value === divergence)?.description}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <Label className={labelClass}>训练模式</Label>
+                <div className="flex flex-wrap gap-2">
+                  {DRILL_MODE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setDrillMode(opt.value)}
+                      className={cn(
+                        "px-4 py-2 rounded-xl border text-sm transition-all",
+                        drillMode === opt.value
+                          ? "bg-primary/12 text-primary border-primary/50 font-medium"
+                          : "border-border bg-card/80 text-dim hover:text-text hover:bg-hover"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[12px] text-dim/70 mt-1 min-h-[18px]">
+                  {DRILL_MODE_OPTIONS.find((o) => o.value === drillMode)?.description}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <Label className={labelClass}>主题难度偏好</Label>
+                <div className="text-[12px] text-dim/70 mb-2">
+                  为目标岗位相关主题设置更高难度，模拟真实面试压力（默认 0，范围 -2 ~ +2）
+                </div>
+                <div className="space-y-2">
+                  {topics.map((topic) => (
+                    <div
+                      key={topic.key}
+                      className="flex items-center justify-between p-3 rounded-xl bg-card/60 border border-border/50"
+                    >
+                      <span className="text-sm font-medium">{topic.name}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTopicDifficultyPrefs((prev) => ({
+                              ...prev,
+                              [topic.key]: Math.max(-2, (prev[topic.key] || 0) - 1),
+                            }))
+                          }
+                          className="w-7 h-7 rounded-lg border border-border bg-background hover:bg-hover text-dim hover:text-text transition-colors"
+                        >
+                          -
+                        </button>
+                        <span className="w-8 text-center text-sm font-medium">
+                          {(topicDifficultyPrefs[topic.key] || 0) > 0 ? "+" : ""}
+                          {topicDifficultyPrefs[topic.key] || 0}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTopicDifficultyPrefs((prev) => ({
+                              ...prev,
+                              [topic.key]: Math.min(2, (prev[topic.key] || 0) + 1),
+                            }))
+                          }
+                          className="w-7 h-7 rounded-lg border border-border bg-background hover:bg-hover text-dim hover:text-text transition-colors"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

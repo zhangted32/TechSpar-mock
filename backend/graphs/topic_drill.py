@@ -46,6 +46,7 @@ def generate_drill_questions(
     *,
     num_questions: int = 10,
     divergence: int = 3,
+    mode: str = "standard",  # standard | progressive | quick
 ) -> list[dict]:
     """Generate personalized questions for a topic. 1 LLM call."""
     from backend.spaced_repetition import get_due_reviews, init_sr_for_existing_points
@@ -88,6 +89,12 @@ def generate_drill_questions(
         prefix = "[到期复习] " if w in due_points else ""
         weak_lines.append(f"- {prefix}{w}")
 
+    # 根据模式调整题目数量
+    if mode == "quick":
+        num_questions = 5
+    elif mode == "progressive":
+        num_questions = 6
+
     # Difficulty range and question strategy based on mastery
     mastery_score = drill_ctx["mastery_score"]
     if mastery_score <= 30:
@@ -108,10 +115,25 @@ def generate_drill_questions(
             "- 可以考底层原理和内部机制，但场景题控制在单组件/单服务范围，不需要大规模系统设计"
         )
     else:
-        diff_min, diff_max = 3, 5
+        diff_min, diff_max = 2, 5
         question_strategy = (
             "当前已熟练（掌握度 60-100），题目策略：\n"
-            "- 20% 概念题（考边界 case 和底层原理），80% 场景设计 + 系统权衡题"
+            "- 20% 概念题（考边界 case 和底层原理），60% 场景设计 + 系统权衡题，20% 基础巩固题\n"
+            "- 必须包含基础巩固题，确保基础知识不遗忘"
+        )
+
+    # 递进式模式：同一个主题，从浅到深层层递进
+    if mode == "progressive":
+        question_strategy = (
+            "【递进式出题模式】同一个主题从浅到深层层递进：\n"
+            "- 第1题：基础概念（是什么、为什么）\n"
+            "- 第2题：原理深入（底层机制、实现细节）\n"
+            "- 第3题：场景应用（实际案例、问题解决）\n"
+            "- 第4题：设计权衡（方案对比、优劣分析）\n"
+            "- 第5题：边界扩展（极端场景、故障排查）\n"
+            "- 第6题：综合设计（系统架构、整体方案）\n"
+            "- 每道题基于前一题的回答深入，形成完整的知识链路\n"
+            "- 题目之间要有逻辑关联，形成递进关系"
         )
 
     # 根据工作经验年限调整基准难度
@@ -124,15 +146,36 @@ def generate_drill_questions(
         except ValueError:
             years_exp = 0
     
-    # 经验加成：每3年经验提升一档难度，最高提升2档
-    if years_exp >= 3:
-        exp_bonus = min((years_exp // 3), 2)
-        diff_min = min(diff_min + exp_bonus, 4)
+    # 经验加成：每5年经验提升一档难度，最高提升1档（避免难度过高）
+    if years_exp >= 5:
+        exp_bonus = min((years_exp // 5), 1)
+        diff_min = min(diff_min + exp_bonus, 3)
         diff_max = min(diff_max + exp_bonus, 5)
         question_strategy += (
             f"\n- 候选人有 {years_exp} 年工作经验，按资深开发者标准出题——"
             f"难度提升 {exp_bonus} 档，考察更深层的原理、设计权衡和架构思考"
         )
+
+    # 主题难度偏好：用户可以为特定主题设置难度加成（如目标岗位相关主题）
+    from backend.storage.user_settings import load_user_settings
+    try:
+        user_settings = load_user_settings(user_id)
+        topic_bonus = getattr(user_settings, "topic_difficulty_prefs", {}).get(topic, 0)
+        if topic_bonus != 0:
+            diff_min = max(1, min(diff_min + topic_bonus, 4))
+            diff_max = max(2, min(diff_max + topic_bonus, 5))
+            if topic_bonus > 0:
+                question_strategy += (
+                    f"\n- 该主题为目标岗位重点考察领域，难度提升 {topic_bonus} 档——"
+                    "题目应更深入，考察更多设计权衡和架构思考"
+                )
+            else:
+                question_strategy += (
+                    f"\n- 该主题设置为较低难度，难度降低 {abs(topic_bonus)} 档——"
+                    "题目以基础巩固为主"
+                )
+    except Exception:
+        pass
 
     # 趋势调难度: 明显上升时上探一档验证提升是否扎实,明显下滑时降下限巩固基础
     trend = drill_ctx.get("trend")
@@ -150,6 +193,15 @@ def generate_drill_questions(
                 f"\n- 近 {n} 次训练均分从 {trend['first']} 降到 {trend['last']}——"
                 "适当回落难度，先巩固基础再上探"
             )
+
+    # 强制难度分布：确保每批题目有低、中、高难度，不能全是高难度
+    # 至少包含：20% 简单题(1-2星) + 40% 中档题(3星) + 40% 难题(4-5星)
+    if diff_min >= 3:
+        diff_min = 2
+        question_strategy += (
+            "\n- 强制难度分布：每批题目必须包含简单题(1-2星)、中档题(3星)和难题(4-5星)，"
+            "确保训练循序渐进，不会全是高难度题目"
+        )
 
     weak_ratio = _DIVERGENCE_TO_WEAK_RATIO.get(divergence, 0.3)
     weak_count = round(num_questions * weak_ratio)
