@@ -188,22 +188,27 @@ export default function Interview() {
 
   const handleEndBatch = async () => {
     if (submitting) return;
-    // Allow retry when a prior evaluation errored — either a live error task or a
-    // session reopened from history already in the review_failed state.
     const priorTask = tasks.find((t) => t.id === sessionId);
     const isRetry = (submitted && priorTask?.status === "error") || sessionStatus === "review_failed";
     if (submitted && !isRetry) return;
+    
+    const finalAnswers = { ...answers };
+    if (currentQ && drillInput.trim()) {
+      finalAnswers[currentQ.id] = drillInput;
+    }
+    
     setSubmitting(true);
     try {
       const answerList = questions.map((q) => ({
         question_id: q.id,
-        answer: answers[q.id] || "",
+        answer: finalAnswers[q.id] || "",
         ...(confidences[q.id] ? { confidence: confidences[q.id] } : {}),
       }));
       await endInterview(sessionId, answerList);
+      setAnswers(finalAnswers);
       setSubmitted(true);
       setFinished(true);
-      setSessionStatus("reviewing");  // clear any stale review_failed so the retry UI resets
+      setSessionStatus("reviewing");
       const label = isJobPrep ? "JD 备面复盘生成中" : "专项训练复盘生成中";
       const type = isJobPrep ? "jd_review" : "drill_review";
       startTask(sessionId, type, label);

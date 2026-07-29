@@ -95,7 +95,7 @@ def generate_drill_questions(
     elif mode == "progressive":
         num_questions = 6
 
-    # Difficulty range and question strategy based on mastery
+    # 按掌握度动态计算基准难度
     mastery_score = drill_ctx["mastery_score"]
     if mastery_score <= 30:
         diff_min, diff_max = 1, 3
@@ -118,66 +118,54 @@ def generate_drill_questions(
         diff_min, diff_max = 2, 5
         question_strategy = (
             "当前已熟练（掌握度 60-100），题目策略：\n"
-            "- 20% 概念题（考边界 case 和底层原理），60% 场景设计 + 系统权衡题，20% 基础巩固题\n"
-            "- 必须包含基础巩固题，确保基础知识不遗忘"
+            "- 40% 概念巩固题（核心概念回顾、易错点辨析），40% 场景应用题（单一场景的解决方案），20% 设计权衡题\n"
+            "- 概念巩固题：帮助保持知识记忆，防止遗忘\n"
+            "- 场景应用题：考察实际应用能力，聚焦单一问题\n"
+            "- 设计权衡题：考察架构思考能力，但不要出范围过大的问题\n"
+            "- 不要连续出追问式题目，每道题都是独立的，不需要基于前一题的回答\n"
+            "- 不要出压力测试题，题目难度要循序渐进，从基础到深入"
         )
 
     # 递进式模式：同一个主题，从浅到深层层递进
     if mode == "progressive":
         question_strategy = (
             "【递进式出题模式】同一个主题从浅到深层层递进：\n"
-            "- 第1题：基础概念（是什么、为什么）\n"
-            "- 第2题：原理深入（底层机制、实现细节）\n"
-            "- 第3题：场景应用（实际案例、问题解决）\n"
-            "- 第4题：设计权衡（方案对比、优劣分析）\n"
-            "- 第5题：边界扩展（极端场景、故障排查）\n"
-            "- 第6题：综合设计（系统架构、整体方案）\n"
-            "- 每道题基于前一题的回答深入，形成完整的知识链路\n"
-            "- 题目之间要有逻辑关联，形成递进关系"
+            "- 第1题：基础概念（是什么、核心定义）\n"
+            "- 第2题：原理理解（为什么这样设计、基本机制）\n"
+            "- 第3题：简单应用（基本场景的解决方案）\n"
+            "- 第4题：深入分析（设计权衡、优缺点对比）\n"
+            "- 第5题：边界情况（异常处理、性能优化）\n"
+            "- 第6题：综合应用（结合实际场景的完整方案）\n"
+            "- 每道题都是独立的，不需要基于前一题的回答\n"
+            "- 题目难度要适中，不要出压力测试题\n"
+            f"- 用户当前掌握度: {mastery_score}/100"
         )
 
-    # 根据工作经验年限调整基准难度
-    from backend.memory import _load_profile
-    profile = _load_profile(user_id)
-    years_exp = profile.get("profile", {}).get("years_of_experience", 0)
-    if isinstance(years_exp, str):
-        try:
-            years_exp = int(years_exp)
-        except ValueError:
-            years_exp = 0
-    
-    # 经验加成：每5年经验提升一档难度，最高提升1档（避免难度过高）
-    if years_exp >= 5:
-        exp_bonus = min((years_exp // 5), 1)
-        diff_min = min(diff_min + exp_bonus, 3)
-        diff_max = min(diff_max + exp_bonus, 5)
-        question_strategy += (
-            f"\n- 候选人有 {years_exp} 年工作经验，按资深开发者标准出题——"
-            f"难度提升 {exp_bonus} 档，考察更深层的原理、设计权衡和架构思考"
-        )
-
-    # 主题难度偏好：用户可以为特定主题设置难度加成（如目标岗位相关主题）
+    # 主题难度偏好：用户可以为特定主题设置难度调整（-2 ~ +2）
     from backend.storage.user_settings import load_user_settings
+    topic_bonus = 0
     try:
         user_settings = load_user_settings(user_id)
         topic_bonus = getattr(user_settings, "topic_difficulty_prefs", {}).get(topic, 0)
-        if topic_bonus != 0:
-            diff_min = max(1, min(diff_min + topic_bonus, 4))
-            diff_max = max(2, min(diff_max + topic_bonus, 5))
-            if topic_bonus > 0:
-                question_strategy += (
-                    f"\n- 该主题为目标岗位重点考察领域，难度提升 {topic_bonus} 档——"
-                    "题目应更深入，考察更多设计权衡和架构思考"
-                )
-            else:
-                question_strategy += (
-                    f"\n- 该主题设置为较低难度，难度降低 {abs(topic_bonus)} 档——"
-                    "题目以基础巩固为主"
-                )
     except Exception:
         pass
 
-    # 趋势调难度: 明显上升时上探一档验证提升是否扎实,明显下滑时降下限巩固基础
+    # 应用主题难度调整
+    if topic_bonus != 0:
+        diff_min = max(1, min(diff_min + topic_bonus, 4))
+        diff_max = max(2, min(diff_max + topic_bonus, 5))
+        if topic_bonus > 0:
+            question_strategy += (
+                f"\n- 该主题已设置为进阶难度（+{topic_bonus}）——"
+                "题目应更深入，考察更多设计权衡和架构思考"
+            )
+        else:
+            question_strategy += (
+                f"\n- 该主题已设置为基础难度（{topic_bonus}）——"
+                "题目以基础巩固为主，降低深度要求"
+            )
+
+    # 趋势调整：明显上升时上探一档验证提升是否扎实，明显下滑时降下限巩固基础
     trend = drill_ctx.get("trend")
     if trend and abs(trend["delta"]) >= 1.5:
         n = len(trend["scores"])
@@ -193,15 +181,6 @@ def generate_drill_questions(
                 f"\n- 近 {n} 次训练均分从 {trend['first']} 降到 {trend['last']}——"
                 "适当回落难度，先巩固基础再上探"
             )
-
-    # 强制难度分布：确保每批题目有低、中、高难度，不能全是高难度
-    # 至少包含：20% 简单题(1-2星) + 40% 中档题(3星) + 40% 难题(4-5星)
-    if diff_min >= 3:
-        diff_min = 2
-        question_strategy += (
-            "\n- 强制难度分布：每批题目必须包含简单题(1-2星)、中档题(3星)和难题(4-5星)，"
-            "确保训练循序渐进，不会全是高难度题目"
-        )
 
     weak_ratio = _DIVERGENCE_TO_WEAK_RATIO.get(divergence, 0.3)
     weak_count = round(num_questions * weak_ratio)

@@ -404,6 +404,8 @@ async def _run_resume_review(session_id: str, user_id: str):
         _task_status[session_id] = {"status": "error", "type": "resume_review"}
 
 
+_DIFFICULTY_BONUS = {1: 0.0, 2: 0.1, 3: 0.25, 4: 0.4, 5: 0.6}
+
 def _end_drill_background(session_id, topic, questions, answers, user_id):
     """Background task: evaluate drill answers + update profile."""
     try:
@@ -413,7 +415,15 @@ def _end_drill_background(session_id, topic, questions, answers, user_id):
 
         q_diff = {question["id"]: question.get("difficulty", 3) for question in questions}
         for score in scores:
-            score.setdefault("difficulty", q_diff.get(score.get("question_id"), 3))
+            difficulty = q_diff.get(score.get("question_id"), 3)
+            score.setdefault("difficulty", difficulty)
+            
+            raw_score = score.get("score")
+            if isinstance(raw_score, (int, float)):
+                bonus = _DIFFICULTY_BONUS.get(difficulty, 0.25)
+                weighted_score = min(10, raw_score * (1 + bonus))
+                score["raw_score"] = raw_score
+                score["score"] = round(weighted_score, 1)
 
         review = format_drill_review(questions, answers, scores, overall)
         save_review(session_id, review, scores, overall.get("new_weak_points", []), overall, user_id=user_id)

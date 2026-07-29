@@ -1238,49 +1238,68 @@ export default function Settings() {
               </div>
 
               <div className="space-y-2.5">
-                <Label className={labelClass}>主题难度偏好</Label>
+                <Label className={labelClass}>主题难度调整</Label>
                 <div className="text-[12px] text-dim/70 mb-2">
-                  为目标岗位相关主题设置更高难度，模拟真实面试压力（默认 0，范围 -2 ~ +2）
+                  所有主题统一基准难度为 1-3 星，可按主题微调难度（基础 → 标准 → 进阶 → 挑战）
                 </div>
                 <div className="space-y-2">
-                  {topics.map((topic) => (
-                    <div
-                      key={topic.key}
-                      className="flex items-center justify-between p-3 rounded-xl bg-card/60 border border-border/50"
-                    >
-                      <span className="text-sm font-medium">{topic.name}</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setTopicDifficultyPrefs((prev) => ({
-                              ...prev,
-                              [topic.key]: Math.max(-2, (prev[topic.key] || 0) - 1),
-                            }))
-                          }
-                          className="w-7 h-7 rounded-lg border border-border bg-background hover:bg-hover text-dim hover:text-text transition-colors"
-                        >
-                          -
-                        </button>
-                        <span className="w-8 text-center text-sm font-medium">
-                          {(topicDifficultyPrefs[topic.key] || 0) > 0 ? "+" : ""}
-                          {topicDifficultyPrefs[topic.key] || 0}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setTopicDifficultyPrefs((prev) => ({
-                              ...prev,
-                              [topic.key]: Math.min(2, (prev[topic.key] || 0) + 1),
-                            }))
-                          }
-                          className="w-7 h-7 rounded-lg border border-border bg-background hover:bg-hover text-dim hover:text-text transition-colors"
-                        >
-                          +
-                        </button>
+                  {topics.map((topic) => {
+                    const level = topicDifficultyPrefs[topic.key] || 0;
+                    const levelLabels = {
+                      "-2": "基础",
+                      "-1": "简单",
+                      "0": "标准",
+                      "1": "进阶",
+                      "2": "挑战",
+                    };
+                    const levelColors = {
+                      "-2": "text-green-500 bg-green-500/10",
+                      "-1": "text-emerald-500 bg-emerald-500/10",
+                      "0": "text-dim bg-hover",
+                      "1": "text-amber-500 bg-amber-500/10",
+                      "2": "text-red-500 bg-red-500/10",
+                    };
+                    return (
+                      <div
+                        key={topic.key}
+                        className="flex items-center justify-between p-3 rounded-xl bg-card/60 border border-border/50"
+                      >
+                        <span className="text-sm font-medium">{topic.name}</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTopicDifficultyPrefs((prev) => ({
+                                ...prev,
+                                [topic.key]: Math.max(-2, (prev[topic.key] || 0) - 1),
+                              }))
+                            }
+                            className="w-7 h-7 rounded-lg border border-border bg-background hover:bg-hover text-dim hover:text-text transition-colors"
+                          >
+                            -
+                          </button>
+                          <span className={cn(
+                            "px-2.5 py-1 rounded-lg text-[12px] font-medium",
+                            levelColors[String(level)]
+                          )}>
+                            {levelLabels[String(level)]}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTopicDifficultyPrefs((prev) => ({
+                                ...prev,
+                                [topic.key]: Math.min(2, (prev[topic.key] || 0) + 1),
+                              }))
+                            }
+                            className="w-7 h-7 rounded-lg border border-border bg-background hover:bg-hover text-dim hover:text-text transition-colors"
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

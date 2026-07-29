@@ -246,6 +246,9 @@ export default function WrongAnswers() {
                           </Badge>
                           <Badge className={cn("text-xs", SCORE_COLORS[item.score])}>
                             得分: {item.score}/10
+                            {item.raw_score !== undefined && item.raw_score !== item.score && (
+                              <span className="ml-1 text-gray-400">(原始: {item.raw_score})</span>
+                            )}
                           </Badge>
                         </div>
                         <h3 className="font-medium text-base leading-relaxed mb-3 line-clamp-2">

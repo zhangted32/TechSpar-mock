@@ -72,6 +72,7 @@ async def get_wrong_answers(
                 "category": question.get("category", ""),
                 "user_answer": user_answer,
                 "score": score,
+                "raw_score": score_item.get("raw_score", score),
                 "assessment": score_item.get("assessment", ""),
                 "improvement": score_item.get("improvement", ""),
                 "weak_point": score_item.get("weak_point"),

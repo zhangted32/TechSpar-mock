@@ -190,6 +190,7 @@ def route_after_answer(state: ResumeInterviewState) -> str:
     if phase in SCORED_PHASES:
         score = (last_eval or {}).get("score")
         weak = isinstance(score, (int, float)) and score < 5
+        eval_history = state.get("eval_history", [])
 
         # Need at least 2 questions before considering advancement.
         # Never bail out right after a weak answer — dig one more round on the
@@ -197,6 +198,14 @@ def route_after_answer(state: ResumeInterviewState) -> str:
         if count >= 2 and last_eval and last_eval.get("should_advance") and not weak:
             logger.info(f"Eval-driven advance: {phase} after {count} questions")
             return "advance"
+
+        # Auto-advance: if last 2 consecutive answers are strong (score >= 7),
+        # move to next phase regardless of should_advance flag
+        if count >= 2 and not weak:
+            recent_scores = [e.get("score") for e in eval_history[-2:] if isinstance(e.get("score"), (int, float))]
+            if len(recent_scores) >= 2 and all(s >= 7 for s in recent_scores):
+                logger.info(f"Auto-advance: {phase} after {count} questions (2 consecutive strong answers)")
+                return "advance"
 
         # Count-based fallback
         max_q = settings.max_questions_per_phase

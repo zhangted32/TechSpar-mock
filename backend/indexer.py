@@ -30,7 +30,7 @@ logger = logging.getLogger("uvicorn")
 RESUME_CHUNK = "resume_chunk"
 TOPIC_CHUNK = "topic_chunk"
 
-CHUNK_SIZE = 1000       # chars per chunk (CJK-friendly; ~数百 token)
+CHUNK_SIZE = 500        # chars per chunk (CJK-friendly; ~数百 token, limited by embedding API)
 CHUNK_OVERLAP = 150     # char overlap carried between adjacent chunks
 TOPIC_EXTS = {".md", ".txt", ".py"}
 
